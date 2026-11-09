@@ -1,0 +1,27 @@
+# --- Secrets (none needed today, kept for safety) ---
+.env
+
+# --- Python ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# --- Data: downloaded and rebuilt by the pipeline, never versioned ---
+data/
+*.duckdb
+*.duckdb.wal
+
+# --- dbt ---
+dbt/target/
+dbt/logs/
+logs/
+
+# --- Generated site (published by GitHub Actions) ---
+site/
+
+# --- Editor / OS / local notes ---
+.vscode/
+.DS_Store
+CLAUDE.md
+.claude/

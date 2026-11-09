@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gridpulse"
+version = "1.0.0"
+description = "Spain Grid Pulse: extraction and site builder for Spanish electricity data"
+requires-python = ">=3.11"
+dependencies = ["duckdb>=1.1"]
+
+[tool.setuptools]
+packages = ["gridpulse"]
+
+[tool.setuptools.package-data]
+gridpulse = ["site_template.html"]
