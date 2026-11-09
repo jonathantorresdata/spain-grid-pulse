@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: One row per calendar day covered by the data.
+    columns:
+      - name: date_day
+        tests: [unique, not_null]
+
+  - name: fct_prices_hourly
+    description: Grain = one hour. Retail (PVPC) and wholesale (spot) electricity prices.
+    columns:
+      - name: hour_utc
+        tests: [unique, not_null]
+      - name: price_date
+        tests:
+          - relationships: { arguments: { to: ref('dim_date'), field: date_day } }
+
+  - name: fct_energy_daily
+    description: Grain = one day. Prices, generation mix, demand and weather side by side.
+    columns:
+      - name: date_day
+        tests: [unique, not_null]
+      - name: renewable_share
+        tests:
+          - between: { arguments: { min_value: 0, max_value: 1 } }
+
+  - name: agg_hourly_profile
+    description: Average price per hour of the day, by year and season.
+    tests:
+      - unique_combination: { arguments: { columns: [year, season, hour_of_day] } }

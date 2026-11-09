@@ -1,0 +1,17 @@
+technology_es,technology,family,is_renewable
+Hidráulica,Hydro,Hydro,true
+Hidroeólica,Hydro-wind,Hydro,true
+Eólica,Wind,Wind,true
+Solar fotovoltaica,Solar PV,Solar,true
+Solar térmica,Solar thermal,Solar,true
+Otras renovables,Other renewables,Other renewables,true
+Residuos renovables,Renewable waste,Other renewables,true
+Nuclear,Nuclear,Nuclear,false
+Ciclo combinado,Combined cycle gas,Gas,false
+Turbina de gas,Gas turbine,Gas,false
+Turbina de vapor,Steam turbine,Gas,false
+Motores diésel,Diesel engines,Oil,false
+Fuel + Gas,Fuel and gas,Oil,false
+Carbón,Coal,Coal,false
+Cogeneración,Cogeneration,Cogeneration,false
+Residuos no renovables,Non-renewable waste,Other,false

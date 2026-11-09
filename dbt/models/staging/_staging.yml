@@ -1,0 +1,9 @@
+version: 2
+
+models:
+  - name: stg_ree_series
+    description: >
+      Every value of every REE dataset in bronze, one row per series and timestamp.
+      Timestamps arrive with a time-zone offset; DuckDB stores them in UTC.
+  - name: stg_weather_daily
+    description: Daily weather per place from Open-Meteo (parallel arrays unnested into rows).

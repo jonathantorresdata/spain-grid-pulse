@@ -1,0 +1,32 @@
+name: spain_grid_pulse
+version: "1.0.0"
+config-version: 2
+profile: gridpulse
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target"]
+
+vars:
+  bronze_dir: "{{ env_var('GRIDPULSE_BRONZE_DIR', '../data/bronze') }}"
+  # A pipeline that has not loaded new prices for this many days is considered stale.
+  max_staleness_days: 3
+
+models:
+  spain_grid_pulse:
+    staging:
+      +materialized: view
+      +schema: staging
+    silver:
+      +materialized: table
+      +schema: silver
+    gold:
+      +materialized: table
+      +schema: gold
+
+seeds:
+  spain_grid_pulse:
+    +schema: silver

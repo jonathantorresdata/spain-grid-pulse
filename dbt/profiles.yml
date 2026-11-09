@@ -1,0 +1,7 @@
+gridpulse:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('GRIDPULSE_DB', '../data/gridpulse.duckdb') }}"
+      threads: 4

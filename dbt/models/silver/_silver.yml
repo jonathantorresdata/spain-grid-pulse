@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: prices_hourly
+    description: One row per hour (UTC). PVPC and hourly average of the spot price, in EUR/MWh.
+    columns:
+      - name: hour_utc
+        tests: [unique, not_null]
+      - name: pvpc_eur_mwh
+        description: Can be negative since September 2026 (the test caught it on the first run).
+        tests:
+          - between: { arguments: { min_value: -100, max_value: 1000 } }
+      - name: spot_eur_mwh
+        tests:
+          - not_null
+          - between: { arguments: { min_value: -500, max_value: 3000 } }
+      - name: hour_of_day
+        tests:
+          - between: { arguments: { min_value: 0, max_value: 23 } }
+
+  - name: generation_daily
+    description: One row per day and technology, in MWh.
+    tests:
+      - unique_combination: { arguments: { columns: [generation_date, technology] } }
+    columns:
+      - name: generation_mwh
+        tests:
+          - between: { arguments: { min_value: -100000, max_value: 2000000 } }
+
+  - name: demand_daily
+    description: One row per day, national demand in MWh.
+    columns:
+      - name: demand_date
+        tests: [unique, not_null]
+      - name: demand_mwh
+        tests:
+          - between: { arguments: { min_value: 300000, max_value: 1200000 } }
+
+  - name: weather_daily
+    description: One row per day and place.
+    columns:
+      - name: temperature_mean_c
+        tests:
+          - between: { arguments: { min_value: -20, max_value: 45 } }
