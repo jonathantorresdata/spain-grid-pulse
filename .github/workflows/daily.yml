@@ -1,0 +1,59 @@
+name: Daily pipeline
+
+# Every morning: extract new data, rebuild and test the models, publish the site.
+on:
+  schedule:
+    - cron: "17 6 * * *"   # 06:17 UTC, after REE publishes the next day's prices the evening before
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "First day to keep (YYYY-MM-DD)"
+        default: "2023-01-01"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily-pipeline
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      # Bronze persists between runs, so each day only the recent months are requested.
+      - name: Restore bronze
+        uses: actions/cache/restore@v4
+        with:
+          path: data/bronze
+          key: bronze-${{ github.run_id }}
+          restore-keys: bronze-
+
+      - name: Run pipeline
+        run: python scripts/run_pipeline.py --start "${{ inputs.start || '2023-01-01' }}"
+
+      - name: Save bronze
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/bronze
+          key: bronze-${{ github.run_id }}
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
