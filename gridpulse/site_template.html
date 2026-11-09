@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spain Grid Pulse</title>
+<meta name="description" content="When is electricity cheapest in Spain, and why? Daily data pipeline over Red Eléctrica and Open-Meteo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a newspaper-style "today" strip on top, then one chart per question, full width. */
+:root {
+  --bg: #f6f5f1; --surface: #ffffff; --fg: #17191c; --muted: #5d6470; --line: #e2e0d8;
+  --cheap: #138a72; --pricey: #c4472f; --sun: #d9971a; --wind: #2f6fb0; --gas: #7a7f89;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #111316; --surface: #1a1d22; --fg: #eceae4; --muted: #9aa1ab; --line: #2b3038;
+  --cheap: #3cc4a4; --pricey: #ef7a5f; --sun: #f2b64a; --wind: #6aa6e8; --gas: #9aa1ab; color-scheme: dark } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--body); }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-right)) 64px max(16px, env(safe-area-inset-left)); display: grid; gap: 28px; }
+h1, h2 { font-family: var(--display); margin: 0; line-height: 1.12; text-wrap: balance; }
+h1 { font-size: clamp(34px, 6vw, 58px); }
+h2 { font-size: 24px; }
+p { margin: 0; max-width: 70ch; }
+.kicker { font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.lead { font-size: 19px; color: var(--muted); }
+.today { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 4px; }
+.stat b { font: 700 32px var(--display); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 14px; }
+.cheap { color: var(--cheap); } .pricey { color: var(--pricey); }
+section { display: grid; gap: 12px; }
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; height: 360px; position: relative; }
+.note { color: var(--muted); font-size: 14px; }
+footer { border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
+a { color: var(--wind); }
+code { font-family: var(--mono); font-size: 13px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header style="display:grid;gap:12px">
+    <span class="kicker">Spain Grid Pulse · updated daily from Red Eléctrica and Open-Meteo</span>
+    <h1>When is electricity cheapest in Spain, and why?</h1>
+    <p class="lead" id="lead"></p>
+  </header>
+
+  <div class="today" id="today"></div>
+
+  <section>
+    <h2 id="day-title">Hour by hour</h2>
+    <p class="note">Regulated retail price (PVPC) for each hour. Green = the three cheapest hours.</p>
+    <div class="chart"><canvas id="c-day"></canvas></div>
+  </section>
+
+  <section>
+    <h2>The shape of a typical day</h2>
+    <p class="note" id="profile-note"></p>
+    <div class="chart"><canvas id="c-profile"></canvas></div>
+  </section>
+
+  <section>
+    <h2>More renewables, cheaper power</h2>
+    <p class="note" id="scatter-note"></p>
+    <div class="chart"><canvas id="c-scatter"></canvas></div>
+  </section>
+
+  <section>
+    <h2>Month by month</h2>
+    <p class="note">Average wholesale price and share of renewable generation.</p>
+    <div class="chart"><canvas id="c-monthly"></canvas></div>
+  </section>
+
+  <section>
+    <h2>Hours when power was free (or paid you)</h2>
+    <p class="note">Hours per month with a wholesale price of 0 €/MWh or below, mostly sunny spring afternoons.</p>
+    <div class="chart"><canvas id="c-free"></canvas></div>
+  </section>
+
+  <footer>
+    <span id="coverage"></span>
+    <span>Pipeline: Python extraction with retries and incremental loads → DuckDB → dbt models and tests → this page, rebuilt every day by GitHub Actions. <a href="__REPO__">Source code</a>.</span>
+    <span>Data: <a href="https://www.ree.es/es/apidatos">REE apidatos</a> and <a href="https://open-meteo.com/">Open-Meteo</a>. Prices in €/MWh unless stated.</span>
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const D = __DATA__;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = { cheap: css('--cheap'), pricey: css('--pricey'), sun: css('--sun'), wind: css('--wind'), gas: css('--gas'), fg: css('--fg'), muted: css('--muted'), line: css('--line') };
+Chart.defaults.color = C.muted; Chart.defaults.borderColor = C.line; Chart.defaults.font.family = css('--body');
+Chart.defaults.maintainAspectRatio = false; Chart.defaults.plugins.legend.labels.boxWidth = 12;
+const fmt = (v, d = 1) => v == null ? '–' : Number(v).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// --- headline numbers ---
+const hours = D.next_day.filter(h => h.pvpc_eur_kwh != null);
+const sorted = [...hours].sort((a, b) => a.pvpc_eur_kwh - b.pvpc_eur_kwh);
+const cheapest = sorted[0], dearest = sorted[sorted.length - 1];
+const dayName = new Date(D.day + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const wash = kwh => (kwh * 2).toFixed(2);  // a washing machine cycle uses about 2 kWh
+document.getElementById('day-title').textContent = 'Hour by hour, ' + dayName;
+document.getElementById('lead').textContent =
+  `On ${dayName}, the cheapest hour starts at ${String(cheapest.hour).padStart(2, '0')}:00 (${fmt(cheapest.pvpc_eur_kwh, 3)} €/kWh) and the most expensive at ${String(dearest.hour).padStart(2, '0')}:00 (${fmt(dearest.pvpc_eur_kwh, 3)} €/kWh). Same washing machine, ${Math.round(100 * (1 - cheapest.pvpc_eur_kwh / dearest.pvpc_eur_kwh))}% cheaper just by choosing the hour.`;
+const change = D.spot_year_ago ? Math.round(100 * (D.spot_30d / D.spot_year_ago - 1)) : null;
+const stats = [
+  [`${String(cheapest.hour).padStart(2, '0')}:00`, `cheapest hour on ${dayName.split(',')[0]} · ${wash(cheapest.pvpc_eur_kwh)} € per wash`, 'cheap'],
+  [`${String(dearest.hour).padStart(2, '0')}:00`, `most expensive hour · ${wash(dearest.pvpc_eur_kwh)} € per wash`, 'pricey'],
+  [`${fmt(D.spot_30d)} €/MWh`, `wholesale average, last 30 days${change == null ? '' : ` (${change > 0 ? '+' : ''}${change}% vs a year ago)`}`, ''],
+  [`${fmt(D.renewable_30d)}%`, 'of generation from renewables, last 30 days', ''],
+  [`${D.free_hours_year}`, `hours at 0 €/MWh or below so far in ${D.day.slice(0, 4)}`, 'cheap'],
+];
+document.getElementById('today').innerHTML = stats.map(([v, l, c]) => `<div class="stat"><b class="${c}">${v}</b><span>${l}</span></div>`).join('');
+
+// --- charts ---
+const cheapSet = new Set(sorted.slice(0, 3).map(h => h.hour));
+new Chart(document.getElementById('c-day'), { type: 'bar',
+  data: { labels: hours.map(h => String(h.hour).padStart(2, '0') + 'h'),
+          datasets: [{ label: 'PVPC €/kWh', data: hours.map(h => h.pvpc_eur_kwh), backgroundColor: hours.map(h => cheapSet.has(h.hour) ? C.cheap : C.gas), borderRadius: 3 }] },
+  options: { plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: '€/kWh' } } } } });
+
+const seasons = ['Winter', 'Spring', 'Summer', 'Autumn'], seasonColor = { Winter: C.wind, Spring: C.cheap, Summer: C.sun, Autumn: C.pricey };
+document.getElementById('profile-note').textContent = `Average wholesale price for each hour of the day in ${D.profile_year}. Solar power floods the grid at midday, so prices sink in the middle of the day and climb in the evening.`;
+new Chart(document.getElementById('c-profile'), { type: 'line',
+  data: { labels: [...Array(24).keys()].map(h => String(h).padStart(2, '0') + 'h'),
+          datasets: seasons.map(s => ({ label: s, data: D.profile.filter(p => p.season === s).map(p => p.spot), borderColor: seasonColor[s], backgroundColor: seasonColor[s], tension: .3, pointRadius: 0, borderWidth: 2.5 })) },
+  options: { scales: { y: { title: { display: true, text: '€/MWh' } } } } });
+
+document.getElementById('scatter-note').textContent = `Each dot is a day. Days with 60% or more renewable generation averaged ${fmt(D.spot_green)} €/MWh; days below 40% averaged ${fmt(D.spot_brown)} €/MWh (correlation ${D.corr_renewables}).`;
+new Chart(document.getElementById('c-scatter'), { type: 'scatter',
+  data: { datasets: [{ label: 'day', data: D.daily.map(d => ({ x: d.renewable_pct, y: d.spot })), backgroundColor: C.wind + '66', pointRadius: 2.5 }] },
+  options: { plugins: { legend: { display: false } },
+    scales: { x: { title: { display: true, text: 'renewable share of generation (%)' } }, y: { title: { display: true, text: 'average wholesale price (€/MWh)' } } } } });
+
+new Chart(document.getElementById('c-monthly'), {
+  data: { labels: D.monthly.map(m => m.month),
+          datasets: [{ type: 'line', label: 'wholesale €/MWh', data: D.monthly.map(m => m.spot), borderColor: C.pricey, backgroundColor: C.pricey, yAxisID: 'y', tension: .3, pointRadius: 0, borderWidth: 2.5 },
+                     { type: 'bar', label: 'renewables %', data: D.monthly.map(m => m.renewable_pct), backgroundColor: C.cheap + '55', yAxisID: 'y1' }] },
+  options: { scales: { y: { position: 'left', title: { display: true, text: '€/MWh' } }, y1: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: '% renewables' } } } } });
+
+new Chart(document.getElementById('c-free'), { type: 'bar',
+  data: { labels: D.monthly.map(m => m.month), datasets: [{ label: 'hours', data: D.monthly.map(m => m.free_hours), backgroundColor: C.sun, borderRadius: 3 }] },
+  options: { plugins: { legend: { display: false } } } });
+
+document.getElementById('coverage').textContent = `Data from ${D.coverage.from} to ${D.coverage.to} (${D.coverage.hours.toLocaleString('en-GB')} hourly prices). Built ${D.built_at}.`;
+</script>
+</body>
+</html>
