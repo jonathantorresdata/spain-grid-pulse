@@ -20,10 +20,8 @@ logs/
 # --- Generated site (published by GitHub Actions) ---
 site/
 
-# --- Editor / OS / local notes ---
+# --- Editor / OS ---
 .vscode/
 .DS_Store
-CLAUDE.md
-.claude/
 *.egg-info/
 build/
