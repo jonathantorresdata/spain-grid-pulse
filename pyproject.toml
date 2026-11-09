@@ -7,7 +7,7 @@ name = "gridpulse"
 version = "1.0.0"
 description = "Spain Grid Pulse: extraction and site builder for Spanish electricity data"
 requires-python = ">=3.11"
-dependencies = ["duckdb>=1.1"]
+dependencies = ["duckdb>=1.1,<2"]
 
 [tool.setuptools]
 packages = ["gridpulse"]
