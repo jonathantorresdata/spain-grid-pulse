@@ -15,3 +15,5 @@ Fuel + Gas,Fuel and gas,Oil,false
 Carbón,Coal,Coal,false
 Cogeneración,Cogeneration,Cogeneration,false
 Residuos no renovables,Non-renewable waste,Other,false
+Biocombustibles,Biofuels,Other renewables,true
+Motor combustión interna,Internal combustion engines,Oil,false
