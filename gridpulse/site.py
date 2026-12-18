@@ -22,7 +22,11 @@ def _rows(con: duckdb.DuckDBPyConnection, sql: str) -> list[dict]:
 def collect(db_path: Path) -> dict:
     """Query everything the page shows."""
     with duckdb.connect(str(db_path), read_only=True) as con:
-        last_day = con.execute("SELECT max(price_date) FROM gold.fct_prices_hourly").fetchone()[0]
+        # The wholesale (spot) price for tomorrow is published before the retail PVPC price.
+        # The page is about the retail price, so it shows the latest day that already has it.
+        last_day = con.execute(
+            "SELECT max(price_date) FROM gold.fct_prices_hourly WHERE pvpc_eur_mwh IS NOT NULL"
+        ).fetchone()[0]
         next_day = _rows(con, f"""
             SELECT hour_of_day AS hour, round(pvpc_eur_mwh / 1000, 4) AS pvpc_eur_kwh, round(spot_eur_mwh, 2) AS spot
             FROM gold.fct_prices_hourly WHERE price_date = DATE '{last_day}' ORDER BY hour_utc""")
